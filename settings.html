@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="dark">
-    <title>Налаштування Tosen</title>
+    <title data-en="Tosen Settings">Налаштування Tosen</title>
     <link rel="stylesheet" href="settings.css">
     <script defer src="settings.js"></script>
   </head>
@@ -30,29 +30,38 @@
 
     <header class="masthead">
       <div class="brand-mark"><img src="tosen.svg" alt="" width="48" height="48"></div>
-      <h1>Налаштування Tosen</h1>
+      <h1 data-en="Tosen Settings">Налаштування Tosen</h1>
+      <label class="language-control">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>
+        </svg>
+        <select id="language" aria-label="Мова інтерфейсу" data-en-label="Interface language" disabled>
+          <option value="uk" lang="uk">Українська</option>
+          <option value="en" lang="en">English</option>
+        </select>
+      </label>
     </header>
 
-    <form id="settings-form" aria-label="Налаштування Tosen">
+    <form id="settings-form" aria-label="Налаштування Tosen" data-en-label="Tosen Settings">
       <main class="workspace">
         <section class="menu-section" aria-labelledby="menu-heading">
           <header class="section-heading">
-            <h2 id="menu-heading">Кругове меню</h2>
+            <h2 id="menu-heading" data-en="Radial menu">Кругове меню</h2>
             <span id="count" class="count" title="Кількість елементів у поточному колі">0 / 8</span>
           </header>
           <div id="menu-panel" class="panel menu-panel" aria-busy="true">
             <div class="menu-toolbar">
-              <nav id="breadcrumbs" class="breadcrumbs" aria-label="Рівні меню"></nav>
+              <nav id="breadcrumbs" class="breadcrumbs" aria-label="Рівні меню" data-en-label="Menu levels"></nav>
               <div class="add-actions">
                 <button id="add-files" type="button" class="button" disabled>
-                  <svg class="icon" aria-hidden="true"><use href="#i-add"/></svg>Додати програму
+                  <svg class="icon" aria-hidden="true"><use href="#i-add"/></svg><span data-en="Add app">Додати програму</span>
                 </button>
                 <button id="add-folder" type="button" class="button" disabled>
-                  <svg class="icon" aria-hidden="true"><use href="#i-folder-add"/></svg>Додати папку
+                  <svg class="icon" aria-hidden="true"><use href="#i-folder-add"/></svg><span data-en="Add folder">Додати папку</span>
                 </button>
               </div>
             </div>
-            <div id="list-scroll" class="list-scroll" aria-label="Елементи поточного кола">
+            <div id="list-scroll" class="list-scroll" aria-label="Елементи поточного кола" data-en-label="Items in this ring">
               <ol id="item-list" class="item-list"></ol>
               <div id="empty-state" class="empty-state">
                 <svg class="icon" aria-hidden="true"><use href="#i-ring"/></svg>
@@ -62,23 +71,23 @@
             </div>
             <div class="menu-hint">
               <svg class="icon" aria-hidden="true"><use href="#i-drop"/></svg>
-              <span>Перетягніть сюди файли .exe або .lnk</span>
+              <span data-en="Drop .exe or .lnk files here">Перетягніть сюди файли .exe або .lnk</span>
             </div>
             <div id="drop-overlay" class="drop-overlay" hidden aria-hidden="true">
               <svg class="icon" aria-hidden="true"><use href="#i-drop"/></svg>
-              <strong>Додати до поточного кола</strong>
+              <strong data-en="Add to this ring">Додати до поточного кола</strong>
             </div>
           </div>
-          <p class="order-hint">Порядок від верхньої позиції за годинниковою стрілкою.</p>
+          <p class="order-hint" data-en="Items run clockwise from the top.">Порядок від верхньої позиції за годинниковою стрілкою.</p>
         </section>
 
         <section class="launch-section" aria-labelledby="launch-heading">
-          <header class="section-heading"><h2 id="launch-heading">Запуск</h2></header>
+          <header class="section-heading"><h2 id="launch-heading" data-en="Launch">Запуск</h2></header>
           <div class="panel launch-panel">
             <div class="launch-control shortcut-control">
               <div class="launch-label">
                 <svg class="icon" aria-hidden="true"><use href="#i-keyboard"/></svg>
-                <span id="shortcut-label">Гаряча клавіша</span>
+                <span id="shortcut-label" data-en="Keyboard shortcut">Гаряча клавіша</span>
               </div>
               <button id="shortcut" type="button" class="shortcut" aria-labelledby="shortcut-label shortcut-keys" aria-describedby="shortcut-hint" aria-pressed="false" disabled>
                 <span id="shortcut-keys" class="shortcut-keys"></span>
@@ -88,33 +97,33 @@
             </div>
             <label class="launch-control autostart-control">
               <svg class="icon" aria-hidden="true"><use href="#i-power"/></svg>
-              <span>Запускати з Windows</span>
+              <span data-en="Start with Windows">Запускати з Windows</span>
               <input id="autostart" class="toggle" type="checkbox" role="switch" disabled>
             </label>
           </div>
           <p class="folder-hint">
             <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
-            <span>Клацніть папку лівою кнопкою миші, щоб відкрити її. Клацніть центр кола, щоб перейти до налаштувань.</span>
+            <span data-en="Click a folder to open it. Click the center of the ring to open settings.">Клацніть папку лівою кнопкою миші, щоб відкрити її. Клацніть центр кола, щоб перейти до налаштувань.</span>
           </p>
         </section>
       </main>
 
       <footer class="footer">
         <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></p>
-        <button id="retry" type="button" class="button" hidden>Повторити</button>
+        <button id="retry" type="button" class="button" hidden data-en="Retry">Повторити</button>
         <button id="save" type="submit" class="button primary" disabled>
-          <svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Зберегти зміни</span>
+          <svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-en="Save changes">Зберегти зміни</span>
         </button>
       </footer>
     </form>
 
     <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-detail">
       <div class="dialog-content">
-        <h2 id="delete-title">Видалити папку?</h2>
+        <h2 id="delete-title" data-en="Delete folder?">Видалити папку?</h2>
         <p id="delete-detail"></p>
         <div class="dialog-actions">
-          <form method="dialog"><button type="submit" class="button" autofocus>Скасувати</button></form>
-          <button id="confirm-delete" type="button" class="button danger">Видалити папку</button>
+          <form method="dialog"><button type="submit" class="button" autofocus data-en="Cancel">Скасувати</button></form>
+          <button id="confirm-delete" type="button" class="button danger" data-en="Delete folder">Видалити папку</button>
         </div>
       </div>
     </dialog>

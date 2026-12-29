@@ -75,9 +75,13 @@ async function openPage(t, filename, viewport, options = {}) {
               return null;
             case 'settings_state':
               return structuredClone(mock.state);
+            case 'set_language':
+              if (mock.saveError) throw new Error(mock.saveError);
+              mock.state.language = args.language;
+              return null;
             case 'save_settings':
               if (mock.saveError) throw new Error(mock.saveError);
-              mock.state = structuredClone(args);
+              mock.state = { ...mock.state, ...structuredClone(args) };
               return structuredClone(mock.state);
             case 'pick_files':
               return [...picked];
@@ -498,4 +502,80 @@ test('settings keep long names and paths clear of row actions at 660×520', asyn
   });
   await settingsAction(page, 0, 'rename').click();
   assert.equal(await page.locator('#item-name').inputValue(), programName);
+});
+
+test('language persists independently and switching preserves a pending rename in a folder', async t => {
+  const settings = {
+    ...initialSettings,
+    config: { ...initialSettings.config, items: [folder('Робота', [file('Текст')])] },
+  };
+  const page = await openSettings(t, settings, [], { width: 660, height: 520 });
+  const language = page.locator('#language');
+  assert.equal(await language.inputValue(), 'uk');
+  await settingsAction(page, 0, 'open').click();
+  await settingsAction(page, 0, 'rename').click();
+  await page.locator('#item-name').fill('Моя чернетка');
+  await language.selectOption('en');
+  assert.equal(await page.title(), 'Tosen Settings');
+  assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+  assert.equal(await page.locator('#item-name').inputValue(), 'Моя чернетка');
+  assert.match(await page.locator('#breadcrumbs').textContent(), /Main menu.*Робота/);
+  assert.match(await page.locator('#shortcut-keys').textContent(), /Space/);
+  assert.equal(await page.locator('#save').isEnabled(), true);
+  const saved = await page.evaluate(() => window.testBridge.state);
+  assert.deepEqual(saved, { ...settings, language: 'en' });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.locator('#save').click();
+  await page.getByText('Changes saved.').waitFor();
+  const reopened = await openSettings(t, await page.evaluate(() => window.testBridge.state));
+  assert.equal(await reopened.locator('#language').inputValue(), 'en');
+  assert.equal(await reopened.locator('h1').textContent(), 'Tosen Settings');
+  await settingsAction(reopened, 0, 'open').click();
+  await assertSettingsRows(reopened, ['Моя чернетка']);
+  await reopened.locator('#language').selectOption('uk');
+  assert.equal(await reopened.locator('h1').textContent(), 'Налаштування Tosen');
+  assert.match(await reopened.locator('#shortcut-keys').textContent(), /Пробіл/);
+  assert.equal(await reopened.locator('#save').isEnabled(), false);
+  await assertSettingsRows(reopened, ['Моя чернетка']);
+});
+
+test('localized starter names, English folder controls and failed language save', async t => {
+  const starter = { ...file('Блокнот'), englishName: 'Notepad' };
+  const settings = { language: 'en', autostart: false,
+    config: { ...initialSettings.config, items: [starter, file('Мій застосунок')] } };
+  const page = await openSettings(t, settings);
+  await assertSettingsRows(page, ['Notepad', 'Мій застосунок']);
+  await settingsAction(page, 0, 'rename').click();
+  assert.equal(await page.locator('#item-name').inputValue(), 'Notepad');
+  await page.locator('#item-name').press('Enter');
+  assert.equal(await page.locator('#save').isEnabled(), false);
+  await page.locator('#add-folder').click();
+  assert.equal(await page.locator('#item-name').inputValue(), 'New folder');
+  await commitItemName(page, 'My folder');
+  await settingsAction(page, 2, 'open').click();
+  assert.equal(await page.locator('#empty-title').textContent(), 'Empty folder');
+  await page.evaluate(() => { window.testBridge.saveError = 'disk error'; });
+  await page.locator('#language').selectOption('uk');
+  assert.match(await page.locator('#status').textContent(), /Could not save language/);
+  assert.equal(await page.locator('#language').inputValue(), 'en');
+  assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+  assert.equal(await page.locator('#language').isEnabled(), true);
+});
+
+test('radial language updates do not reset the selection or the current ring', async t => {
+  const page = await openRadial(t);
+  await page.evaluate(items => {
+    window.tosen.configure(items, 'en');
+    window.tosen.open(30);
+    window.tosen.select(30, 0);
+  }, [{ ...file('Блокнот'), englishName: 'Notepad' }, folder('Робота')]);
+  assert.equal(await page.locator('#name').textContent(), 'Notepad');
+  assert.equal(await page.locator('#hub').getAttribute('aria-label'), 'Open settings');
+  await page.evaluate(() => window.tosen.setLanguage('uk'));
+  assert.equal(await page.locator('#name').textContent(), 'Блокнот');
+  await page.evaluate(() => window.tosen.enter(30, [1]));
+  assert.equal(await page.locator('#empty').textContent(), 'Папка порожня');
+  await page.evaluate(() => window.tosen.setLanguage('en'));
+  assert.equal(await page.locator('#empty').textContent(), 'Empty folder');
+  assert.equal(await page.locator('#name').textContent(), 'Робота');
 });

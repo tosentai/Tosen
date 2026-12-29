@@ -1,3 +1,4 @@
+use crate::language::{t, tr_format};
 use std::{
     fs::{self, File},
     io::{self, Read, Write},
@@ -25,6 +26,8 @@ static FILE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Config {
+    #[serde(default)]
+    pub language: crate::language::Language,
     pub shortcut: String,
     pub items: Vec<Item>,
 }
@@ -37,25 +40,43 @@ pub struct Item {
     pub children: Vec<Item>,
 }
 
+const STARTERS: [(&str, &str, &str); 3] = [
+    ("Блокнот", "Notepad", r"System32\notepad.exe"),
+    ("Калькулятор", "Calculator", r"System32\calc.exe"),
+    ("Провідник", "File Explorer", "explorer.exe"),
+];
+
+// Only localize the original starter labels. Never rewrite user-supplied names.
+impl Item {
+    pub fn english_name(&self) -> Option<&'static str> {
+        let path = self.path.as_deref()?;
+        STARTERS.iter().find_map(|&(uk, en, file)| {
+            (self.name == uk && windows_root().join(file).to_string_lossy().eq_ignore_ascii_case(path))
+                .then_some(en)
+        })
+    }
+}
+
+fn windows_root() -> PathBuf {
+    std::env::var_os("SystemRoot")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .unwrap_or_else(|| PathBuf::from(r"C:\Windows"))
+}
+
 impl Default for Config {
     fn default() -> Self {
-        let root = std::env::var_os("SystemRoot")
-            .map(PathBuf::from)
-            .filter(|path| path.is_absolute())
-            .unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
-        let items = [
-            ("Блокнот", r"System32\notepad.exe"),
-            ("Калькулятор", r"System32\calc.exe"),
-            ("Провідник", "explorer.exe"),
-        ]
-        .into_iter()
-        .map(|(name, file)| Item {
-            name: name.into(),
-            path: Some(root.join(file).to_string_lossy().into_owned()),
-            children: Vec::new(),
-        })
-        .collect();
+        let root = windows_root();
+        let items = STARTERS
+            .into_iter()
+            .map(|(name, _, file)| Item {
+                name: name.into(),
+                path: Some(root.join(file).to_string_lossy().into_owned()),
+                children: Vec::new(),
+            })
+            .collect();
         Self {
+            language: Default::default(),
             shortcut: "Ctrl+Alt+Space".into(),
             items,
         }
@@ -69,8 +90,8 @@ pub fn validate(config: &Config) -> Result<(), String> {
 
 fn validate_items(items: &[Item], depth: usize) -> Result<(), String> {
     if items.len() > MAX_ITEMS {
-        return Err(format!(
-            "У кожному кільці може бути до {MAX_ITEMS} пунктів."
+        return Err(tr_format!(
+            "У кожному кільці може бути до {MAX_ITEMS} пунктів.", "Each ring can contain up to {MAX_ITEMS} items."
         ));
     }
     for item in items {
@@ -78,21 +99,21 @@ fn validate_items(items: &[Item], depth: usize) -> Result<(), String> {
             || item.name.chars().count() > MAX_NAME_CHARS
             || item.name.chars().any(char::is_control)
         {
-            return Err(format!(
-                "Назва має містити від 1 до {MAX_NAME_CHARS} символів."
+            return Err(tr_format!(
+                "Назва має містити від 1 до {MAX_NAME_CHARS} символів.", "Names must contain 1 to {MAX_NAME_CHARS} characters."
             ));
         }
         if let Some(path) = &item.path {
             if !item.children.is_empty() {
-                return Err(format!(
-                    "Пункт «{}» одночасно містить шлях і вкладені пункти.",
+                return Err(tr_format!(
+                    "Пункт «{}» одночасно містить шлях і вкладені пункти.", "“{}” cannot have both a path and nested items.",
                     item.name
                 ));
             }
             crate::launcher::app_path(path).map_err(|error| format!("«{}». {error}", item.name))?;
         } else if !item.children.is_empty() {
             if depth >= MAX_DEPTH {
-                return Err(format!("Меню підтримує до {MAX_DEPTH} рівнів вкладення."));
+                return Err(tr_format!("Меню підтримує до {MAX_DEPTH} рівнів вкладення.", "Menus support up to {MAX_DEPTH} levels."));
             }
             validate_items(&item.children, depth + 1)?;
         }
@@ -106,18 +127,18 @@ pub fn load(dir: &Path) -> Result<Config, String> {
     let file = match File::open(&path) {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return restore_defaults(dir),
-        Err(error) => return Err(format!("Не вдалося відкрити файл налаштувань. {error}")),
+        Err(error) => return Err(tr_format!("Не вдалося відкрити файл налаштувань. {error}", "Could not open the settings file. {error}")),
     };
 
     let mut contents = Vec::new();
     file.take(MAX_CONFIG_BYTES as u64 + 1)
         .read_to_end(&mut contents)
-        .map_err(|error| format!("Не вдалося прочитати файл налаштувань. {error}"))?;
+        .map_err(|error| tr_format!("Не вдалося прочитати файл налаштувань. {error}", "Could not read the settings file. {error}"))?;
     match decode(&contents) {
         Ok(config) => Ok(config),
         Err(error) => {
             let backup = backup_broken(dir, &path)
-                .map_err(|error| format!("Не вдалося зберегти пошкоджені налаштування. {error}"))?;
+                .map_err(|error| tr_format!("Не вдалося зберегти пошкоджені налаштування. {error}", "Could not back up the damaged settings file. {error}"))?;
             crate::log(&format!(
                 "config recovery: {error}; backup={}",
                 backup.display()
@@ -129,7 +150,7 @@ pub fn load(dir: &Path) -> Result<Config, String> {
 
 fn decode(contents: &[u8]) -> Result<Config, String> {
     if contents.len() > MAX_CONFIG_BYTES {
-        return Err("Файл налаштувань завеликий.".into());
+        return Err(t("Файл налаштувань завеликий.", "The settings file is too large.").into());
     }
     let contents = contents.strip_prefix(b"\xef\xbb\xbf").unwrap_or(contents);
     let config = serde_json::from_slice(contents).map_err(|error| error.to_string())?;
@@ -153,9 +174,9 @@ fn write_config(dir: &Path, config: &Config) -> Result<(), String> {
     let mut bytes = serde_json::to_vec_pretty(config).map_err(|error| error.to_string())?;
     bytes.push(b'\n');
     if bytes.len() > MAX_CONFIG_BYTES {
-        return Err("Файл налаштувань завеликий.".into());
+        return Err(t("Файл налаштувань завеликий.", "The settings file is too large.").into());
     }
-    write_atomic(dir, &bytes).map_err(|error| format!("Не вдалося зберегти налаштування. {error}"))
+    write_atomic(dir, &bytes).map_err(|error| tr_format!("Не вдалося зберегти налаштування. {error}", "Could not save settings. {error}"))
 }
 
 fn write_atomic(dir: &Path, contents: &[u8]) -> io::Result<()> {
@@ -259,6 +280,22 @@ mod tests {
     }
 
     #[test]
+    fn language_survives_restart_and_does_not_rename_programs() {
+        use crate::language::Language;
+        let dir = TestDir::new();
+        let mut cfg = Config::default();
+        assert_eq!(cfg.items[0].english_name(), Some("Notepad"));
+        cfg.items[1].name = "Мої розрахунки".into();
+        assert_eq!(cfg.items[1].english_name(), None);
+        cfg.items[2].path = Some(r"C:\Tools\explorer.exe".into());
+        assert_eq!(cfg.items[2].english_name(), None);
+        cfg.language = Language::En;
+        save(&dir.0, &cfg).unwrap();
+        assert_eq!(load(&dir.0).unwrap(), cfg);
+        assert_eq!(cfg.items[0].name, "Блокнот");
+    }
+
+    #[test]
     fn preserves_every_broken_file() {
         let dir = TestDir::new();
         for bytes in [
@@ -312,6 +349,7 @@ mod tests {
             br#"{"shortcut":"Ctrl+Alt+Space","items":[{"name":"App","path":"C:\\missing.lnk"}]}"#,
         )
         .unwrap();
+        assert_eq!(config.language, crate::language::Language::Uk);
         assert_eq!(config.items[0].path.as_deref(), Some(r"C:\missing.lnk"));
         assert!(config.items[0].children.is_empty());
     }

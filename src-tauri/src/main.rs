@@ -1,8 +1,10 @@
 #![windows_subsystem = "windows"]
 mod config;
+mod language;
 mod icons;
 mod settings;
 mod tray;
+use crate::language::tr_format;
 use settings::show_settings;
 mod hotkey;
 mod launcher;
@@ -113,7 +115,7 @@ fn main() {
     std::panic::set_hook(Box::new(|info| {
         log(&format!("panic: {info}"));
         if !checking() {
-            message(&format!("Помилка Tosen\n{info}"));
+            message(&tr_format!("Помилка Tosen\n{info}", "Tosen error\n{info}"));
         }
     }));
     let result=tauri::Builder::default()
@@ -130,13 +132,14 @@ fn main() {
             }
         }).build())
         .plugin(tauri_plugin_autostart::Builder::new().app_name("Tosen").build())
-        .invoke_handler(tauri::generate_handler![ready,frame,settings::settings_state,settings::save_settings,settings::pick_files,settings::file_icon])
+        .invoke_handler(tauri::generate_handler![ready,frame,settings::settings_state,settings::set_language,settings::save_settings,settings::pick_files,settings::file_icon])
         .setup(move|app|{
             let cfg=config::load(&folder).unwrap_or_else(|err|{
                 log(&err);
                 if !checking(){message(&err);}
                 config::Config::default()
             });
+            cfg.language.activate();
             let shortcut=hotkey::parse(&cfg.shortcut)?;
             app.manage(Runtime{config:Mutex::new(cfg),dir:folder,saving:Mutex::new(()),
                 ready:AtomicBool::new(false),active:AtomicBool::new(false),
@@ -149,7 +152,7 @@ fn main() {
                     if !checking(){
                         let app=app.handle().clone();
                         std::thread::spawn(move||{
-                            message(&format!("Не вдалося зареєструвати {shortcut}. Вибери іншу комбінацію в налаштуваннях.\n{error}"));
+                            message(&tr_format!("Не вдалося зареєструвати {shortcut}. Вибери іншу комбінацію в налаштуваннях.\n{error}", "Could not register {shortcut}. Choose another shortcut in Settings.\n{error}"));
                             show_settings(&app);
                         });
                     }
@@ -161,7 +164,7 @@ fn main() {
     if let Err(err) = result {
         log(&format!("error: {err}"));
         if !checking() {
-            message(&format!("Не вдалося запустити Tosen.\n{err}"));
+            message(&tr_format!("Не вдалося запустити Tosen.\n{err}", "Could not start Tosen.\n{err}"));
         }
         std::process::exit(1);
     }

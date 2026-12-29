@@ -1,3 +1,4 @@
+use crate::language::{t, tr_format};
 use std::{
     fs,
     os::windows::ffi::OsStrExt,
@@ -37,7 +38,7 @@ pub(crate) fn app_path(value: &str) -> Result<&Path, String> {
     if path.is_absolute() && regular_prefix && supported_extension && !has_invalid_chars {
         Ok(path)
     } else {
-        Err("Укажіть абсолютний шлях до файлу .exe або .lnk.".into())
+        Err(t("Укажіть абсолютний шлях до файлу .exe або .lnk.", "Enter the full path to an .exe or .lnk file.").into())
     }
 }
 
@@ -57,8 +58,8 @@ impl ShellApartment {
         if status == RPC_E_CHANGED_MODE {
             return Ok(Self(false));
         }
-        Err(format!(
-            "Не вдалося ініціалізувати оболонку Windows (0x{:08X}).",
+        Err(tr_format!(
+            "Не вдалося ініціалізувати оболонку Windows (0x{:08X}).", "Could not initialize the Windows shell (0x{:08X}).",
             status as u32
         ))
     }
@@ -75,9 +76,9 @@ impl Drop for ShellApartment {
 pub fn launch(value: &str) -> Result<(), String> {
     let path = app_path(value)?;
     let metadata =
-        fs::metadata(path).map_err(|error| format!("Не вдалося відкрити «{value}». {error}"))?;
+        fs::metadata(path).map_err(|error| tr_format!("Не вдалося відкрити «{value}». {error}", "Could not open “{value}”. {error}"))?;
     if !metadata.is_file() {
-        return Err(format!("«{value}» не є файлом."));
+        return Err(tr_format!("«{value}» не є файлом.", "“{value}” is not a file."));
     }
 
     let _apartment = ShellApartment::enter()?;
@@ -100,8 +101,8 @@ pub fn launch(value: &str) -> Result<(), String> {
         )
     } as isize;
     if code <= 32 {
-        return Err(format!(
-            "Не вдалося запустити «{value}». Код помилки Windows {code}."
+        return Err(tr_format!(
+            "Не вдалося запустити «{value}». Код помилки Windows {code}.", "Could not launch “{value}”. Windows error {code}."
         ));
     }
     Ok(())

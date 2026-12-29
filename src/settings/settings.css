@@ -19,11 +19,11 @@
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { height: 100dvh; min-width: 0; margin: 0; display: flex; flex-direction: column; }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 button { color: inherit; }
 button:not(:disabled), .autostart-control:has(input:not(:disabled)) { cursor: pointer; }
 button:disabled { cursor: default; }
-:where(button, input):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+:where(button, input, select):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 h1, h2, p { margin: 0; }
 svg { display: block; }
 .svg-library { position: absolute; width: 0; height: 0; overflow: hidden; }
@@ -60,6 +60,30 @@ svg { display: block; }
 }
 .brand-mark img { display: block; }
 .masthead h1 { font-size: 25px; font-weight: 600; letter-spacing: -.025em; line-height: 1.2; }
+
+.language-control {
+  position: relative;
+  margin-left: auto;
+  color: var(--secondary);
+}
+.language-control .icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+#language {
+  min-height: 34px;
+  border: 1px solid #484d57;
+  border-radius: 8px;
+  padding: 5px 8px 5px 34px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}
+#language:not(:disabled) { cursor: pointer; }
+#language:hover { border-color: var(--muted); }
 
 #settings-form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .workspace {

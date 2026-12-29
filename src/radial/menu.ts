@@ -1,5 +1,7 @@
 (() => {
+  type Language = 'uk' | 'en'
   type Item = {
+    englishName?: string | null
     name: string
     path: string | null
     children: Item[]
@@ -12,7 +14,8 @@
   }
 
   type Menu = {
-    configure: (items: Item[]) => void
+    configure: (items: Item[], language?: Language) => void
+    setLanguage: (language: Language) => void
     open: (id: number) => void
     enter: (id: number, indices: number[]) => void
     select: (id: number, index: number) => void
@@ -29,6 +32,9 @@
   const segmenter = new Intl.Segmenter('uk', { granularity: 'grapheme' })
   const pngData = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/
 
+  const hub = document.querySelector('#hub')!
+  let english = false
+  let selectedIndex = -1
   let root: Item[] = []
   let sessionRoot: Item[] = []
   let renderedRoot: Item[] | undefined
@@ -113,13 +119,15 @@
 
   function highlight(index: number) {
     const selected = items[index]
-    const label = selected?.name ?? folder?.name
+    selectedIndex = index
+    const label = (english ? selected?.englishName : null) ?? selected?.name ?? folder?.name
     const hasLabel = label !== undefined
     wheel.classList.toggle('selected', selected !== undefined)
     wheel.classList.toggle('has-label', hasLabel)
     nameNode.classList.toggle('idle', !hasLabel)
     fitName(label ?? 'Tosen')
-    wheel.setAttribute('aria-label', label ? `Меню Tosen — ${label}` : 'Меню Tosen')
+    const title = english ? 'Tosen menu' : 'Меню Tosen'
+    wheel.setAttribute('aria-label', label ? `${title} — ${label}` : title)
 
     sectors.forEach((sector, i) => {
       sector.classList.toggle('active', index === i)
@@ -146,12 +154,27 @@
       })
     }
 
-    emptyNode.textContent = items.length > 0 ? '' : folder ? 'Папка порожня' : 'Меню порожнє'
+    renderEmpty()
     highlight(-1)
   }
 
+  function renderEmpty() {
+    const emptyFolder = english ? 'Empty folder' : 'Папка порожня'
+    const emptyMenu = english ? 'Empty menu' : 'Меню порожнє'
+    emptyNode.textContent = items.length ? '' : folder ? emptyFolder : emptyMenu
+  }
+
   const menu: Menu = {
-    configure(next) {
+    setLanguage(language) {
+      english = language === 'en'
+      document.documentElement.lang = language
+      hub.setAttribute('aria-label', english ? 'Open settings' : 'Відкрити налаштування')
+      hub.querySelector('title')!.textContent = english ? 'Settings' : 'Налаштування'
+      renderEmpty()
+      highlight(selectedIndex)
+    },
+    configure(next, language) {
+      if (language && language !== document.documentElement.lang) menu.setLanguage(language)
       root = next
       if (session === 0) {
         render(root)

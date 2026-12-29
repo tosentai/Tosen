@@ -1,3 +1,4 @@
+use crate::language::t;
 use crate::{
     launcher, log,
     monitor::{self, Layout, Target},
@@ -15,9 +16,9 @@ use windows_sys::Win32::UI::{
 };
 
 pub fn parse(text: &str) -> Result<Shortcut, String> {
-    let shortcut: Shortcut = text.parse().map_err(|_| "Неправильна комбінація клавіш.")?;
+    let shortcut: Shortcut = text.parse().map_err(|_| t("Неправильна комбінація клавіш.", "Invalid keyboard shortcut."))?;
     if shortcut.mods.is_empty() || virtual_key(shortcut.key).is_none() {
-        return Err("Вибери Ctrl, Alt, Shift або Win та одну підтримувану клавішу.".into());
+        return Err(t("Вибери Ctrl, Alt, Shift або Win та одну підтримувану клавішу.", "Combine Ctrl, Alt, Shift or Win with a supported key.").into());
     }
     Ok(shortcut)
 }
@@ -133,7 +134,7 @@ pub fn pressed(app: &AppHandle, check: bool) {
                     if let Err(err) = launcher::launch(&path) {
                         log(&format!("launch failed: {err}"));
                         crate::message(
-                            "Не вдалося відкрити програму. Перевір її наявність у Windows.",
+                            t("Не вдалося відкрити програму. Перевір її наявність у Windows.", "Could not open the app. Check that it is still installed in Windows."),
                         );
                     }
                 }

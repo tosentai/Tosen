@@ -1,6 +1,7 @@
+use crate::language::{t, tr_format};
 use crate::{
     config::{self, Config, Item},
-    hotkey, icons, launcher, log, Runtime,
+    hotkey, icons, language::{self, Language}, launcher, log, Runtime,
 };
 use serde_json::{json, Value};
 use std::{path::PathBuf, sync::atomic::Ordering};
@@ -8,6 +9,10 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder}
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_global_shortcut::GlobalShortcutExt;
 use windows_sys::Win32::UI::Controls::Dialogs::*;
+
+fn title() -> &'static str {
+    t("Tosen · Налаштування", "Tosen · Settings")
+}
 
 pub fn show_settings(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("settings") {
@@ -21,7 +26,7 @@ pub fn show_settings(app: &AppHandle) {
     std::thread::spawn(move || {
         let result =
             WebviewWindowBuilder::new(&app, "settings", WebviewUrl::App("settings.html".into()))
-                .title("Tosen · Налаштування")
+                .title(title())
                 .visible(!crate::checking())
                 .focused(!crate::checking())
                 .theme(Some(tauri::Theme::Dark))
@@ -33,7 +38,7 @@ pub fn show_settings(app: &AppHandle) {
         if let Err(e) = result {
             log(&format!("settings: {e}"));
             if app.get_webview_window("settings").is_none() {
-                crate::message("Не вдалося відкрити налаштування.");
+                crate::message(t("Не вдалося відкрити налаштування.", "Could not open settings."));
             }
         }
     });
@@ -42,7 +47,7 @@ fn ensure_settings(win: &WebviewWindow) -> Result<(), String> {
     if win.label() == "settings" {
         Ok(())
     } else {
-        Err("Невідоме вікно.".into())
+        Err(t("Невідоме вікно.", "Unknown window.").into())
     }
 }
 
@@ -52,6 +57,7 @@ fn with_icons(items: &[Item]) -> Vec<Value> {
         .map(|item| {
             json!({
                 "name":item.name,
+                "englishName":item.english_name(),
                 "path":item.path,
                 "icon":item.path.as_deref().and_then(icons::icon),
                 "children":with_icons(&item.children)
@@ -63,7 +69,7 @@ fn with_icons(items: &[Item]) -> Vec<Value> {
 pub fn configure(app: &AppHandle, items: &[Value]) {
     if let Some(win) = app.get_webview_window("radial") {
         let payload = serde_json::to_string(items).expect("JSON values");
-        if let Err(err) = win.eval(format!("window.tosen.configure({payload})")) {
+        if let Err(err) = win.eval(format!("window.tosen.configure({payload}, '{}')", language::code())) {
             log(&format!("Cannot update wheel: {err}"));
         }
     }
@@ -75,12 +81,12 @@ pub fn prepare(app: &AppHandle, cfg: &Config) {
 fn enabled(app: &AppHandle) -> Result<bool, String> {
     app.autolaunch()
         .is_enabled()
-        .map_err(|e| format!("Не вдалося прочитати стан автозапуску. {e}"))
+        .map_err(|e| tr_format!("Не вдалося прочитати стан автозапуску. {e}", "Could not read the startup preference. {e}"))
 }
 fn set_auto(app: &AppHandle, value: bool) -> Result<(), String> {
     let auto = app.autolaunch();
     if value { auto.enable() } else { auto.disable() }
-        .map_err(|e| format!("Не вдалося змінити автозапуск. {e}"))
+        .map_err(|e| tr_format!("Не вдалося змінити автозапуск. {e}", "Could not change the startup preference. {e}"))
 }
 
 #[tauri::command]
@@ -94,7 +100,7 @@ pub async fn settings_state(window: WebviewWindow, app: AppHandle) -> Result<Val
             log(&e);
             false
         });
-        json!({"config":{"shortcut":cfg.shortcut,"items":items},"autostart":autostart})
+        json!({"language":cfg.language,"config":{"shortcut":cfg.shortcut,"items":items},"autostart":autostart})
     })
     .await
     .map_err(|e| e.to_string())
@@ -107,6 +113,37 @@ pub async fn file_icon(window: WebviewWindow, path: String) -> Result<Option<Str
     tauri::async_runtime::spawn_blocking(move || icons::icon(&path))
         .await
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn set_language(
+    window: WebviewWindow,
+    app: AppHandle,
+    language: Language,
+) -> Result<(), String> {
+    ensure_settings(&window)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Runtime>();
+        let _gate = state.saving.try_lock().map_err(|_| {
+            t("Збереження вже триває.", "A save is already in progress.")
+        })?;
+        let mut saved = state.config.lock().unwrap().clone();
+        saved.language = language;
+        config::save(&state.dir, &saved)?;
+        *state.config.lock().unwrap() = saved;
+        language.activate();
+
+        if let Err(err) = crate::tray::refresh(&app) {
+            log(&format!("tray language: {err}"));
+        }
+        let _ = window.set_title(title());
+        if let Some(radial) = app.get_webview_window("radial") {
+            let _ = radial.eval(format!("window.tosen.setLanguage('{}')", language::code()));
+        }
+        Ok::<(), String>(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -123,13 +160,15 @@ pub async fn save_settings(
         .map_err(|e| e.to_string())?
 }
 
-fn commit(app: &AppHandle, cfg: Config, autostart: bool) -> Result<Value, String> {
+fn commit(app: &AppHandle, mut cfg: Config, autostart: bool) -> Result<Value, String> {
     let state = app.state::<Runtime>();
     let _gate = state
         .saving
         .try_lock()
-        .map_err(|_| "Збереження вже триває.")?;
+        .map_err(|_| t("Збереження вже триває.", "A save is already in progress."))?;
     let old = state.config.lock().unwrap().clone();
+    // Only set_language can change this independently saved preference.
+    cfg.language = old.language;
     let previous = hotkey::parse(&old.shortcut)?;
     let next = hotkey::parse(&cfg.shortcut)?;
     // A Windows policy may protect the Run key. In that case edits to
@@ -144,14 +183,14 @@ fn commit(app: &AppHandle, cfg: Config, autostart: bool) -> Result<Value, String
     };
     let items = with_icons(&cfg.items);
     if state.active.load(Ordering::Acquire) {
-        return Err("Спочатку закрий радіальне меню.".into());
+        return Err(t("Спочатку закрий радіальне меню.", "Close the radial menu first.").into());
     }
     let shortcuts = app.global_shortcut();
     let changed = previous != next || !shortcuts.is_registered(next);
     if changed {
         shortcuts
             .register(next)
-            .map_err(|e| format!("Комбінація недоступна. Вибери іншу. {e}"))?;
+            .map_err(|e| tr_format!("Комбінація недоступна. Вибери іншу. {e}", "Shortcut unavailable. Choose another one. {e}"))?;
     }
     let result = (|| {
         if old_auto != autostart {
@@ -180,7 +219,7 @@ fn commit(app: &AppHandle, cfg: Config, autostart: bool) -> Result<Value, String
         }
     }
     configure(app, &items);
-    Ok(json!({"config":{"shortcut":cfg.shortcut,"items":items},"autostart":autostart}))
+    Ok(json!({"language":cfg.language,"config":{"shortcut":cfg.shortcut,"items":items},"autostart":autostart}))
 }
 
 #[tauri::command]
@@ -194,7 +233,7 @@ pub async fn pick_files(window: WebviewWindow) -> Result<Vec<String>, String> {
 fn choose(owner: usize) -> Result<Vec<String>, String> {
     let _com = launcher::ShellApartment::enter()?;
     let mut buf = vec![0u16; 65536];
-    let filter: Vec<_> = "Програми та ярлики\0*.exe;*.lnk\0\0"
+    let filter: Vec<_> = t("Програми та ярлики\0*.exe;*.lnk\0\0", "Apps and shortcuts\0*.exe;*.lnk\0\0")
         .encode_utf16()
         .collect();
     let mut dlg = OPENFILENAMEW {
@@ -217,7 +256,7 @@ fn choose(owner: usize) -> Result<Vec<String>, String> {
         return if code == 0 {
             Ok(vec![])
         } else {
-            Err(format!("Помилка діалогу Windows ({code})."))
+            Err(tr_format!("Помилка діалогу Windows ({code}).", "Windows dialog error ({code})."))
         };
     }
     Ok(selection(&buf))

@@ -6,7 +6,7 @@
 
 **Кругове меню для швидкого запуску програм у Windows і macOS**
 
-[Завантажити для macOS](https://github.com/tosentai/Tosen/releases/download/v1.0.2/Tosen-1.0.2.dmg) · [Завантажити для Windows](https://github.com/tosentai/Tosen/releases/download/v1.0.1/Tosen-Setup.exe) · [Усі релізи](https://github.com/tosentai/Tosen/releases)
+[Завантажити для macOS](https://github.com/tosentai/Tosen/releases/download/v1.0.2/Tosen-1.0.2.dmg) · [Завантажити для Windows](https://github.com/tosentai/Tosen/releases/download/v1.0.2/Tosen-Setup.exe) · [Усі релізи](https://github.com/tosentai/Tosen/releases)
 
 </div>
 
@@ -15,17 +15,19 @@
 | Система | Завантаження | Виклик меню |
 | --- | --- | --- |
 | macOS 13+ · Apple Silicon та Intel | [Tosen-1.0.2.dmg](https://github.com/tosentai/Tosen/releases/download/v1.0.2/Tosen-1.0.2.dmg) | <kbd>⌃ Control</kbd> + <kbd>⌥ Option</kbd> + <kbd>Пробіл</kbd> |
-| Windows x64 | [Інсталятор 1.0.1](https://github.com/tosentai/Tosen/releases/download/v1.0.1/Tosen-Setup.exe) · [Портативна версія](https://github.com/tosentai/Tosen/releases/download/v1.0.1/Tosen.exe) | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Пробіл</kbd> |
+| Windows x64 | [Інсталятор 1.0.2](https://github.com/tosentai/Tosen/releases/download/v1.0.2/Tosen-Setup.exe) · [Портативна версія](https://github.com/tosentai/Tosen/releases/download/v1.0.2/Tosen.exe) | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Пробіл</kbd> |
 
 ![Вибір Калькулятора в круговому меню Tosen](docs/menu.png)
+
+## Мова інтерфейсу
+
+У Tosen 1.0.2 обери **Українська** або **English** у налаштуваннях. У Windows перемикач розташований угорі праворуч, а на Mac — унизу лівої панелі. Мова змінюється одразу й зберігається після перезапуску. Власні назви програм і папок залишаються без змін.
 
 ## macOS
 
 1. Відкрий завантажений DMG. Якщо оновлюєш Tosen, спочатку клацни правою кнопкою на **T** у смузі меню й вибери **Вийти з Tosen**.
 2. Перетягни **Tosen** на **Applications** у вікні образу. Вийми образ і запусти Tosen із папки «Програми».
 3. Клацни **T** у смузі меню. Перетягни програми з Finder у список або натисни **Додати програму**.
-
-Унизу лівої панелі можна перемикатися між **Українська** та **English**. Tosen одразу змінює інтерфейс і запам’ятовує вибір. Власні назви програм і папок залишаються без змін.
 
 Для запуску без гарячих клавіш натисни **Відкрити коло** й клацни програму.
 
@@ -38,6 +40,8 @@
 Запусти **Tosen-Setup.exe** для встановлення у своєму обліковому записі або збережи **Tosen.exe** для запуску без встановлення. Обидві версії використовують Microsoft Edge WebView2. Інсталятор завантажить його, якщо компонента бракує.
 
 Клацни **T** біля годинника, щоб відкрити налаштування. Якщо значка не видно, перевір приховані значки в треї. Перетягни у вікно файли `.exe` чи ярлики `.lnk`. Для оновлення вийди з Tosen через трей і запусти новий інсталятор.
+
+Після оновлення з 1.0.1 меню та гаряча клавіша зберігаються. Початкова мова — українська. Щоб повернутися з англійської, відкрий **Settings** і вибери **Українська** у списку мов.
 
 <details>
 <summary>Налаштування у Windows</summary>

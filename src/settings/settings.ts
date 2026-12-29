@@ -1,7 +1,8 @@
 (() => {
-  type Item = { name: string; path: string | null; children: Item[]; icon?: string | null }
+  type Language = 'uk' | 'en'
+  type Item = { name: string; englishName?: string | null; path: string | null; children: Item[]; icon?: string | null }
   type Config = { shortcut: string; items: Item[] }
-  type SettingsState = { config: Config; autostart: boolean }
+  type SettingsState = { language?: Language; config: Config; autostart: boolean }
   type DragPayload = { type: 'enter' | 'drop'; paths: string[] } | { type: 'over' | 'leave' }
   type Action = 'open' | 'rename' | 'up' | 'down' | 'delete' | 'commit' | 'cancel'
   type Tone = 'error' | 'success'
@@ -27,6 +28,13 @@
   const modifierCodes = /^(?:Control|Alt|Shift|Meta)(?:Left|Right)$/
   const hotkeyCodes = /^(?:Key[A-Z]|Digit[0-9]|F(?:[1-9]|1[0-9]|2[0-4])|Arrow(?:Up|Down|Left|Right)|Space|Insert|Delete|Home|End|PageUp|PageDown|Backspace|Tab|Enter)$/
 
+  const languageSelect = document.querySelector<HTMLSelectElement>('#language')!
+  const labels = Array.from(document.querySelectorAll<HTMLElement>('[data-en]'), node => ({
+    node, uk: node.textContent ?? '', en: node.dataset.en!,
+  }))
+  const accessibleLabels = Array.from(document.querySelectorAll<HTMLElement>('[data-en-label]'), node => ({
+    node, uk: node.getAttribute('aria-label') ?? '', en: node.dataset.enLabel!,
+  }))
   const form = document.querySelector<HTMLFormElement>('#settings-form')!
   const menuPanel = document.querySelector<HTMLElement>('#menu-panel')!
   const count = document.querySelector<HTMLElement>('#count')!
@@ -50,6 +58,7 @@
   const deleteDetail = document.querySelector<HTMLElement>('#delete-detail')!
   const confirmDeleteButton = document.querySelector<HTMLButtonElement>('#confirm-delete')!
 
+  let language: Language = 'uk'
   let config: Config = { shortcut: 'Ctrl+Alt+Space', items: [] }
   let autostart = false
   let initialized = false
@@ -59,6 +68,49 @@
   let folderPath: number[] = []
   let editing: Item | undefined
   let pendingDeletion: Item | undefined
+
+  function t(uk: string, en: string) {
+    return language === 'en' ? en : uk
+  }
+
+  function displayName(item: Item) {
+    return language === 'en' && item.englishName ? item.englishName : item.name
+  }
+
+  function applyLanguage(next: Language) {
+    language = next
+    languageSelect.value = next
+    document.documentElement.lang = next
+    for (const label of labels) label.node.textContent = label[next]
+    for (const label of accessibleLabels) label.node.setAttribute('aria-label', label[next])
+    count.title = t('Кількість елементів у поточному колі', 'Number of items in this ring')
+  }
+
+  async function changeLanguage() {
+    const next = languageSelect.value === 'en' ? 'en' : 'uk'
+    if (!bridge || busy || !initialized || language === next) return
+    busy = true
+    syncControls()
+    try {
+      // Only the language goes to disk. Keep the current folder and editing draft.
+      await bridge.invoke('set_language', { language: next })
+      const draft = nameInput()?.value
+      const changed = editing && draft !== displayName(editing)
+      applyLanguage(next)
+      renderMenu()
+      renderShortcut()
+      const field = nameInput()
+      if (field && changed && draft !== undefined) field.value = draft
+      showStatus(dirty || changed ? t('Є незбережені зміни.', 'You have unsaved changes.') :
+        t('Мову збережено.', 'Language saved.'), dirty || changed ? undefined : 'success')
+    } catch (error) {
+      languageSelect.value = language
+      showStatus(errorText(error, t('Не вдалося зберегти мову.', 'Could not save language.')), 'error')
+    } finally {
+      busy = false
+      syncControls()
+    }
+  }
 
   function element<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, label?: string) {
     const result = document.createElement(tag)
@@ -108,7 +160,7 @@
 
   function markDirty() {
     dirty = true
-    showStatus('Є незбережені зміни.')
+    showStatus(t('Є незбережені зміни.', 'You have unsaved changes.'))
     syncControls()
   }
 
@@ -120,13 +172,14 @@
     const locked = busy || !initialized
     const full = currentItems().length >= maxItems
     const atMaxDepth = folderPath.length >= maxFolderDepth
-    const nameChanged = editing && nameInput()?.value.trim() !== editing.name
+    const nameChanged = editing && nameInput()?.value.trim() !== displayName(editing)
 
+    languageSelect.disabled = locked
     addFilesButton.disabled = locked || full
     addFolderButton.disabled = locked || full || atMaxDepth
-    const fullHint = 'У цьому колі вже 8 елементів.'
-    addFilesButton.title = full ? fullHint : 'Вибрати файли .exe або .lnk'
-    addFolderButton.title = full ? fullHint : atMaxDepth ? 'Досягнуто п’ятого рівня меню.' : 'Створити папку в поточному колі'
+    const fullHint = t('У цьому колі вже 8 елементів.', 'This ring already has 8 items.')
+    addFilesButton.title = full ? fullHint : t('Вибрати файли .exe або .lnk', 'Choose .exe or .lnk files')
+    addFolderButton.title = full ? fullHint : atMaxDepth ? t('Досягнуто п’ятого рівня меню.', 'The menu is already five levels deep.') : t('Створити папку в поточному колі', 'Create a folder in this ring')
     shortcutButton.disabled = locked
     autostartCheckbox.disabled = locked
     saveButton.disabled = locked || !(dirty || nameChanged)
@@ -138,7 +191,7 @@
   }
 
   function renderBreadcrumbs() {
-    const names = ['Головне меню', ...folderTrail().map(item => item.name)]
+    const names = [t('Головне меню', 'Main menu'), ...folderTrail().map(item => item.name)]
     breadcrumbs.replaceChildren()
     names.forEach((name, depth) => {
       const current = depth === names.length - 1
@@ -199,25 +252,25 @@
       const field = element('input', 'name-input')
       field.id = 'item-name'
       field.type = 'text'
-      field.setAttribute('aria-label', 'Назва елемента')
-      field.value = item.name
+      field.setAttribute('aria-label', t('Назва елемента', 'Item name'))
+      field.value = displayName(item)
       field.addEventListener('input', () => {
         field.removeAttribute('aria-invalid')
         syncControls()
       })
       row.append(field)
-      actions.append(actionButton('commit', 'check', 'Підтвердити назву'), actionButton('cancel', 'close', 'Скасувати перейменування'))
+      actions.append(actionButton('commit', 'check', t('Підтвердити назву', 'Confirm name')), actionButton('cancel', 'close', t('Скасувати перейменування', 'Cancel rename')))
     } else {
-      const name = element('span', 'item-name', item.name)
-      name.title = item.name
+      const name = element('span', 'item-name', displayName(item))
+      name.title = displayName(item)
       if (item.path === null) {
         const open = element('button', 'open-folder')
         open.type = 'button'
         open.dataset.action = 'open'
-        open.title = `Відкрити папку «${item.name}»`
+        open.title = t(`Відкрити папку «${item.name}»`, `Open folder “${item.name}”`)
         const folderName = element('span', 'folder-name')
         folderName.append(name, icon('chevron'))
-        open.append(folderName, element('span', 'item-detail', `${item.children.length} / ${maxItems} у папці`))
+        open.append(folderName, element('span', 'item-detail', t(`${item.children.length} / ${maxItems} у папці`, `${item.children.length} / ${maxItems} in folder`)))
         row.append(open)
       } else {
         const info = element('div', 'item-text')
@@ -228,10 +281,10 @@
       }
 
       actions.append(
-        actionButton('up', 'up', 'Перемістити вище', index === 0),
-        actionButton('down', 'down', 'Перемістити нижче', index === total - 1),
-        actionButton('rename', 'rename', 'Перейменувати'),
-        actionButton('delete', 'delete', 'Видалити'),
+        actionButton('up', 'up', t('Перемістити вище', 'Move up'), index === 0),
+        actionButton('down', 'down', t('Перемістити нижче', 'Move down'), index === total - 1),
+        actionButton('rename', 'rename', t('Перейменувати', 'Rename')),
+        actionButton('delete', 'delete', t('Видалити', 'Delete')),
       )
     }
     row.append(actions)
@@ -247,10 +300,10 @@
     emptyState.hidden = items.length > 0
 
     if (initialized) {
-      emptyTitle.textContent = folderPath.length > 0 ? 'Папка порожня' : 'Меню порожнє'
-      emptyDetail.textContent = folderPath.length < maxFolderDepth ? 'Додайте програму або папку.' : 'Додайте програму.'
+      emptyTitle.textContent = folderPath.length > 0 ? t('Папка порожня', 'Empty folder') : t('Меню порожнє', 'Empty menu')
+      emptyDetail.textContent = folderPath.length < maxFolderDepth ? t('Додайте програму або папку.', 'Add an app or folder.') : t('Додайте програму.', 'Add an app.')
     } else {
-      emptyTitle.textContent = busy ? 'Завантаження елементів…' : 'Меню недоступне'
+      emptyTitle.textContent = busy ? t('Завантаження елементів…', 'Loading items…') : t('Меню недоступне', 'Menu unavailable')
       emptyDetail.textContent = ''
     }
     syncControls()
@@ -258,7 +311,7 @@
 
   function keyLabel(key: string) {
     const labels: Record<string, string> = {
-      Control: 'Ctrl', Super: 'Win', Meta: 'Win', Space: 'Пробіл',
+      Control: 'Ctrl', Super: 'Win', Meta: 'Win', Space: t('Пробіл', 'Space'),
       ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
       Insert: 'Ins', Delete: 'Del', PageUp: 'PgUp', PageDown: 'PgDn',
     }
@@ -269,14 +322,14 @@
     shortcutButton.setAttribute('aria-pressed', String(recording))
     shortcutKeys.replaceChildren()
     if (recording) {
-      shortcutKeys.textContent = 'Натисніть клавіші…'
-      shortcutHint.textContent = 'Esc скасовує запис.'
+      shortcutKeys.textContent = t('Натисніть клавіші…', 'Press keys…')
+      shortcutHint.textContent = t('Esc скасовує запис.', 'Press Esc to cancel.')
     } else {
       config.shortcut.split('+').map(key => key.trim()).forEach((key, index) => {
         if (index > 0) shortcutKeys.append(element('span', undefined, '+'))
         shortcutKeys.append(element('kbd', undefined, keyLabel(key)))
       })
-      shortcutHint.textContent = 'Натисніть, щоб змінити комбінацію.'
+      shortcutHint.textContent = t('Натисніть, щоб змінити комбінацію.', 'Click to change the shortcut.')
     }
   }
 
@@ -296,10 +349,11 @@
     if (!name || Array.from(name).length > maxNameLength || controlChars.test(name)) {
       input.setAttribute('aria-invalid', 'true')
       input.focus()
-      showStatus(`Введіть назву від 1 до ${maxNameLength} символів.`, 'error')
+      showStatus(t(`Введіть назву від 1 до ${maxNameLength} символів.`, `Enter a name between 1 and ${maxNameLength} characters.`), 'error')
       return false
     }
-    if (name !== editing.name) {
+    if (name !== displayName(editing)) {
+      delete editing.englishName
       editing.name = name
       markDirty()
     }
@@ -328,7 +382,7 @@
   function endRename(index: number, saveName: boolean) {
     if (saveName && !finishRename()) return
     if (!saveName && nameInput()?.getAttribute('aria-invalid') === 'true') {
-      showStatus(dirty ? 'Є незбережені зміни.' : '')
+      showStatus(dirty ? t('Є незбережені зміни.', 'You have unsaved changes.') : '')
     }
     editing = undefined
     renderMenu()
@@ -361,7 +415,7 @@
 
     if (item.path === null && item.children.length > 0) {
       pendingDeletion = item
-      deleteDetail.textContent = `Папку «${item.name}» та її вміст буде видалено з меню після збереження.`
+      deleteDetail.textContent = t(`Папку «${item.name}» та її вміст буде видалено з меню після збереження.`, `Saving changes will remove “${item.name}” and its contents from the menu.`)
       renderMenu()
       deleteDialog.showModal()
     } else {
@@ -373,7 +427,7 @@
     const items = currentItems()
     if (busy || !initialized || items.length >= maxItems || folderPath.length >= maxFolderDepth || !finishRename()) return
 
-    const baseName = 'Нова папка'
+    const baseName = t('Нова папка', 'New folder')
     const names = new Set(items.map(item => item.name))
     let name = baseName
     for (let suffix = 2; names.has(name); suffix += 1) name = `${baseName} ${suffix}`
@@ -394,16 +448,16 @@
     const items = currentItems()
     const supported = paths.filter(path => executableExtension.test(path))
     if (supported.length === 0) {
-      showStatus('Можна додавати лише файли .exe та .lnk.', 'error')
+      showStatus(t('Можна додавати лише файли .exe та .lnk.', 'Only .exe and .lnk files are supported.'), 'error')
       return
     }
     const available = maxItems - items.length
     if (available <= 0) {
-      showStatus('У цьому колі вже 8 елементів.', 'error')
+      showStatus(t('У цьому колі вже 8 елементів.', 'This ring already has 8 items.'), 'error')
       return
     }
 
-    showStatus('Додаємо програми…')
+    showStatus(t('Додаємо програми…', 'Adding apps…'))
     const selected = supported.slice(0, available)
     const newItems = await Promise.all(selected.map(async (path): Promise<Item> => {
       const image = await bridge.invoke<string | null>('file_icon', { path }).catch(() => null)
@@ -412,15 +466,15 @@
     items.push(...newItems)
     markDirty()
     renderMenu()
-    if (supported.length > selected.length) showStatus('Додано програми, що вмістилися в поточне коло. У ньому вже 8 елементів.')
-    else if (paths.length > supported.length) showStatus('Додано лише файли .exe та .lnk.')
+    if (supported.length > selected.length) showStatus(t('Додано програми, що вмістилися в поточне коло. У ньому вже 8 елементів.', 'Only the apps that fit were added. This ring now has 8 items.'))
+    else if (paths.length > supported.length) showStatus(t('Додано лише файли .exe та .lnk.', 'Only .exe and .lnk files were added.'))
     listScroll.scrollTop = listScroll.scrollHeight
   }
 
   async function addPrograms(paths?: string[]) {
     if (!bridge || busy || !initialized || !finishRename()) return
     if (currentItems().length >= maxItems) {
-      showStatus('У цьому колі вже 8 елементів.', 'error')
+      showStatus(t('У цьому колі вже 8 елементів.', 'This ring already has 8 items.'), 'error')
       return
     }
     busy = true
@@ -428,7 +482,7 @@
     try {
       await appendPrograms(paths ?? await bridge.invoke<string[]>('pick_files'))
     } catch (error) {
-      showStatus(errorText(error, 'Не вдалося додати програми.'), 'error')
+      showStatus(errorText(error, t('Не вдалося додати програми.', 'Could not add apps.')), 'error')
     } finally {
       busy = false
       syncControls()
@@ -453,16 +507,17 @@
     busy = true
     retryButton.hidden = true
     renderMenu()
-    showStatus('Завантажуємо налаштування…')
+    showStatus(t('Завантажуємо налаштування…', 'Loading settings…'))
     try {
       const state = await bridge.invoke<SettingsState>('settings_state')
+      applyLanguage(state.language ?? 'uk')
       config = state.config
       autostart = state.autostart
       autostartCheckbox.checked = autostart
       initialized = true
-      showStatus('Зміни застосовуються після збереження.')
+      showStatus(t('Зміни застосовуються після збереження.', 'Save changes to apply them.'))
     } catch (error) {
-      showStatus(errorText(error, 'Не вдалося завантажити налаштування.'), 'error')
+      showStatus(errorText(error, t('Не вдалося завантажити налаштування.', 'Could not load settings.')), 'error')
       retryButton.hidden = false
     } finally {
       busy = false
@@ -475,7 +530,7 @@
     if (!bridge || busy || !initialized || !finishRename() || !dirty) return
     busy = true
     renderMenu()
-    showStatus('Зберігаємо зміни…')
+    showStatus(t('Зберігаємо зміни…', 'Saving changes…'))
     try {
       const state = await bridge.invoke<SettingsState>('save_settings', { config, autostart })
       config = state.config
@@ -483,9 +538,9 @@
       autostartCheckbox.checked = autostart
       folderPath = folderPath.slice(0, folderTrail().length)
       dirty = false
-      showStatus('Зміни збережено.', 'success')
+      showStatus(t('Зміни збережено.', 'Changes saved.'), 'success')
     } catch (error) {
-      showStatus(errorText(error, 'Не вдалося зберегти зміни.'), 'error')
+      showStatus(errorText(error, t('Не вдалося зберегти зміни.', 'Could not save changes.')), 'error')
     } finally {
       busy = false
       renderMenu()
@@ -516,7 +571,7 @@
     if (event.shiftKey) modifiers.push('Shift')
     if (event.metaKey) modifiers.push('Super')
     if (modifiers.length === 0 || !hotkeyCodes.test(event.code)) {
-      shortcutHint.textContent = 'Поєднайте Ctrl, Alt, Shift або Win з іншою клавішею.'
+      shortcutHint.textContent = t('Поєднайте Ctrl, Alt, Shift або Win з іншою клавішею.', 'Combine Ctrl, Alt, Shift or Win with another key.')
       return
     }
 
@@ -560,6 +615,7 @@
     endRename(index, event.key === 'Enter')
   })
 
+  languageSelect.addEventListener('change', () => void changeLanguage())
   addFilesButton.addEventListener('click', () => void addPrograms())
   addFolderButton.addEventListener('click', addFolder)
   autostartCheckbox.addEventListener('change', () => {
@@ -589,10 +645,10 @@
   if (bridge) {
     void loadSettings()
     void native.webview?.getCurrentWebview().onDragDropEvent(event => readDragEvent(event.payload)).catch(error => {
-      console.error('Не вдалося ввімкнути перетягування файлів.', error)
+      console.error(t('Не вдалося ввімкнути перетягування файлів.', 'Could not enable file drag and drop.'), error)
     })
   } else {
     renderMenu()
-    showStatus('Відкрийте налаштування з меню Tosen у Windows.')
+    showStatus(t('Відкрийте налаштування з меню Tosen у Windows.', 'Open Settings from the Tosen menu in Windows.'))
   }
 })()
