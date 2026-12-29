@@ -1,0 +1,52 @@
+:root {
+  font-family: "Segoe UI Variable", "Segoe UI", sans-serif;
+  color-scheme: only light;
+  background: transparent;
+  user-select: none;
+}
+body { margin: 0; overflow: hidden; background: transparent; }
+#wheel {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  opacity: 0;
+  transform-origin: center;
+  filter: drop-shadow(0 4px 4px rgb(0 0 0 / 22%));
+}
+#wheel.open { animation: appear 100ms cubic-bezier(.2,.7,.3,1) both; }
+@keyframes appear {
+  from { opacity: 0; transform: scale(.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+.base { fill: none; stroke: #111215; stroke-width: 4; }
+.surface { fill: #1e1f22; opacity: .94; }
+.rim { fill: none; stroke: rgb(230 230 232 / 11%); }
+.recess { fill: none; stroke: #101114; stroke-width: 2; }
+.divider { stroke: #2e3035; stroke-width: 1; fill: none; }
+.sector { fill: #34363b; filter: url(#bevel); }
+.arc { stroke: #a9b4c2; stroke-width: 2; stroke-linecap: round; fill: none; }
+#wedges > g { opacity: 0; }
+#wedges > g.active { opacity: 1; }
+#hub { filter: drop-shadow(0 3px 4px rgb(0 0 0 / 42%)); }
+.seat { fill: #121316; stroke: #3b3d42; stroke-width: 1; }
+.cap { fill: #292a2f; }
+.lip { fill: none; stroke: rgb(230 230 232 / 9%); }
+#mark {
+  transform-origin: 0 0;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 35%));
+  transition: transform 90ms ease-out;
+}
+.has-label #mark { transform: translateY(-12px) scale(.65); }
+.item-icon {
+  filter: grayscale(1) drop-shadow(0 2px 1.5px rgb(0 0 0 / 45%));
+  opacity: .83;
+  transition: transform 80ms ease-out, opacity 80ms ease-out;
+}
+.item-icon.active { opacity: 1; transform: translateY(-2px); }
+#name { font-size: 14px; font-weight: 500; fill: #e6e6e8; transition: opacity 80ms ease-out; }
+#name.idle { opacity: 0; }
+#empty { font-size: 12px; font-weight: 500; fill: #b6bdc7; }
+@media (prefers-reduced-motion: reduce) {
+  #wheel.open { animation: none; opacity: 1; }
+  #mark, .item-icon, #name { transition: none; }
+}

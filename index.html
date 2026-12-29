@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tosen</title>
+    <link rel="stylesheet" href="menu.css">
+    <script defer src="menu.js"></script>
+  </head>
+  <body>
+    <svg id="wheel" viewBox="-164 -164 328 328" role="img" aria-label="Меню Tosen">
+      <defs>
+        <symbol id="folder-icon" viewBox="0 0 32 32">
+          <path d="M3 10.5V8a2 2 0 0 1 2-2h8l3 3h10a3 3 0 0 1 3 3v2H3z" fill="#818b98"/>
+          <path d="M3 12h26v11.5a2.5 2.5 0 0 1-2.5 2.5h-21A2.5 2.5 0 0 1 3 23.5z" fill="#b3becc"/>
+          <path d="M4 12.5h24" fill="none" stroke="#e6e6e8" stroke-opacity=".55"/>
+        </symbol>
+        <symbol id="program-icon" viewBox="0 0 32 32">
+          <rect x="3.5" y="6.5" width="25" height="19" rx="3" fill="#515862" stroke="#a9b4c2"/>
+          <path d="M4 11h24m-18 5-2.5 2.5L10 21m4-2.5h5" fill="none" stroke="#dce1e7" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </symbol>
+        <!-- A shallow, directional bevel. Only the edges catch the light. -->
+        <filter id="bevel" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+          <feGaussianBlur in="SourceAlpha" stdDeviation="1.6" result="blur"/>
+          <feOffset in="blur" dx=".5" dy="1.6" result="lower"/>
+          <feComposite in="SourceAlpha" in2="lower" operator="out" result="topEdge"/>
+          <feFlood flood-color="#eff3fa" flood-opacity=".19" result="light"/>
+          <feComposite in="light" in2="topEdge" operator="in" result="highlight"/>
+          <feOffset in="blur" dx="-.5" dy="-2" result="upper"/>
+          <feComposite in="SourceAlpha" in2="upper" operator="out" result="bottomEdge"/>
+          <feFlood flood-color="#050608" flood-opacity=".72" result="dark"/>
+          <feComposite in="dark" in2="bottomEdge" operator="in" result="shade"/>
+          <feMerge>
+            <feMergeNode in="SourceGraphic"/>
+            <feMergeNode in="shade"/>
+            <feMergeNode in="highlight"/>
+          </feMerge>
+        </filter>
+      </defs>
+      <circle class="base" cy="2" r="148"/>
+      <circle r="150" class="surface" filter="url(#bevel)"/>
+      <g id="wedges"></g>
+      <g id="lines"></g>
+      <circle class="rim" r="149.5"/>
+      <g id="hub">
+        <circle class="seat" r="63"/>
+        <circle class="cap" r="60" filter="url(#bevel)"/>
+        <circle class="lip" r="59.5"/>
+        <image id="mark" href="tosen.svg" x="-30" y="-30" width="60" height="60"/>
+        <text id="name" y="20" text-anchor="middle" dominant-baseline="middle" class="idle">Tosen</text>
+      </g>
+      <g id="icons"></g>
+      <text id="empty" y="106" text-anchor="middle" dominant-baseline="middle"></text>
+    </svg>
+  </body>
+</html>
