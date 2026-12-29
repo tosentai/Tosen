@@ -6,15 +6,15 @@
 
 **Кругове меню для швидкого запуску програм у Windows і macOS**
 
-[macOS](#macos) · [Windows](#windows) · [Усі релізи](https://github.com/tosentai/Tosen/releases)
+[Завантажити для macOS](https://github.com/tosentai/Tosen/releases/download/v1.0.2/Tosen-1.0.2.dmg) · [Завантажити для Windows](https://github.com/tosentai/Tosen/releases/download/v1.0.1/Tosen-Setup.exe) · [Усі релізи](https://github.com/tosentai/Tosen/releases)
 
 </div>
 
-Утримуй комбінацію клавіш, наведи курсор на програму й відпусти клавіші. Tosen відкриє вибрану програму поверх поточного вікна. Меню з’являється біля курсора, тож часто вживані програми можна запускати одним рухом миші або трекпада.
+Утримуй комбінацію клавіш, наведи курсор на програму й відпусти клавіші. Меню з’являється біля курсора поверх поточного вікна. Щоб запустити програму, достатньо одного руху миші або трекпада.
 
 | Система | Завантаження | Виклик меню |
 | --- | --- | --- |
-| macOS 13+ · Apple Silicon та Intel | [Tosen-1.0.2.dmg](https://github.com/tosentai/Tosen/releases) | <kbd>⌃ Control</kbd> + <kbd>⌥ Option</kbd> + <kbd>Пробіл</kbd> |
+| macOS 13+ · Apple Silicon та Intel | [Tosen-1.0.2.dmg](https://github.com/tosentai/Tosen/releases/download/v1.0.2/Tosen-1.0.2.dmg) | <kbd>⌃ Control</kbd> + <kbd>⌥ Option</kbd> + <kbd>Пробіл</kbd> |
 | Windows x64 | [Інсталятор 1.0.1](https://github.com/tosentai/Tosen/releases/download/v1.0.1/Tosen-Setup.exe) · [Портативна версія](https://github.com/tosentai/Tosen/releases/download/v1.0.1/Tosen.exe) | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Пробіл</kbd> |
 
 ![Вибір Калькулятора в круговому меню Tosen](docs/menu.png)
