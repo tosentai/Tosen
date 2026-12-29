@@ -46,7 +46,9 @@
 <details>
 <summary>Налаштування у Windows</summary>
 
-![Налаштування Tosen у Windows](docs/settings.png)
+![Налаштування Tosen 1.0.2 українською](docs/settings.png)
+
+![Налаштування Tosen 1.0.2 англійською](docs/settings-en.png)
 
 </details>
 
