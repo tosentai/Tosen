@@ -20,6 +20,12 @@ pub struct Layout {
     entered: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Target {
+    Hub,
+    Sector(usize),
+}
+
 impl Layout {
     pub fn current() -> Option<Self> {
         let p = cursor()?;
@@ -53,13 +59,26 @@ impl Layout {
         }
     }
 
-    pub fn pick(&mut self, p: POINT, count: usize) -> Option<usize> {
-        if !(1..=8).contains(&count) {
-            return None;
-        }
+    fn relative(&self, p: POINT) -> (f64, f64) {
         let scale = self.size as f64 / 328.0;
         let x = (p.x - self.left - self.size / 2) as f64 / scale;
         let y = (p.y - self.top - self.size / 2) as f64 / scale;
+        (x, y)
+    }
+
+    // A directional release can overshoot the wheel. A click must land on it.
+    pub fn target(&self, p: POINT, count: usize) -> Option<Target> {
+        let (x, y) = self.relative(p);
+        match x.hypot(y) {
+            r if r < 61.0 => Some(Target::Hub),
+            r if r <= 150.0 => Self::sector(x, y, count).map(Target::Sector),
+            _ => None,
+        }
+    }
+
+    pub fn pick(&mut self, p: POINT, count: usize) -> Option<usize> {
+        let scale = self.size as f64 / 328.0;
+        let (x, y) = self.relative(p);
         let r = x.hypot(y);
         // A clamped menu can open over an icon. Never select just because of that.
         let movement = ((p.x - self.origin.x) as f64).hypot((p.y - self.origin.y) as f64);
@@ -68,6 +87,13 @@ impl Layout {
         }
         self.entered |= r <= 150.0;
         if r < 61.0 || !self.entered && self.offset() > 150.0 * scale {
+            return None;
+        }
+        Self::sector(x, y, count)
+    }
+
+    fn sector(x: f64, y: f64, count: usize) -> Option<usize> {
+        if !(1..=8).contains(&count) {
             return None;
         }
         let degrees = x.atan2(-y).to_degrees();
@@ -93,6 +119,21 @@ mod tests {
         right: 0,
         bottom: 950,
     };
+
+    #[test]
+    fn clicks_stay_inside_the_visible_wheel() {
+        for dpi in [96, 120, 144, 192] {
+            let menu = Layout::new(p(-1920, -90), WORK, dpi);
+            let x = menu.left + menu.size / 2;
+            let y = menu.top + menu.size / 2;
+            let at = |radius: i32| p(x + radius * dpi as i32 / 96, y);
+            assert_eq!(menu.target(at(0), 0), Some(Target::Hub));
+            assert_eq!(menu.target(at(60), 4), Some(Target::Hub));
+            assert_eq!(menu.target(at(105), 4), Some(Target::Sector(1)));
+            assert_eq!(menu.target(at(105), 0), None);
+            assert_eq!(menu.target(at(151), 4), None);
+        }
+    }
 
     #[test]
     fn directions_and_dead_zone() {

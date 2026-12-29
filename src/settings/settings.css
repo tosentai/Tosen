@@ -313,7 +313,7 @@ button.crumb:hover:not(:disabled) { border-color: #3b4048; background: #2d3036; 
   height: 12px;
   border-radius: 50%;
   background: #a4adbb;
-  transition: transform 100ms ease-out;
+  transition: transform 180ms cubic-bezier(.22, .72, .26, 1);
 }
 .toggle:checked { border-color: #adc2dd; background: #a6bbd6; }
 .toggle:checked::before { transform: translateX(13px); background: #273343; }

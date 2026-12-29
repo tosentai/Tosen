@@ -1,6 +1,6 @@
 use crate::{
     launcher, log,
-    monitor::{self, Layout},
+    monitor::{self, Layout, Target},
     window, Runtime,
 };
 use std::{
@@ -86,6 +86,7 @@ pub fn pressed(app: &AppHandle, check: bool) {
     let config = state.config.lock().unwrap().clone();
     *state.clock.lock().unwrap() = Some((id, start));
     let before = unsafe { GetForegroundWindow() } as usize;
+    let click = Click::new(down(VK_LBUTTON));
     if let Err(err) = window::open(&win, &layout, id) {
         log(&format!("open error: {err}"));
         window::close(&win, id);
@@ -111,19 +112,32 @@ pub fn pressed(app: &AppHandle, check: bool) {
             }
             None
         } else {
-            track(&win, layout, id, before, &config)
+            track(&win, layout, id, before, &config, click)
         };
         let handle = win.app_handle().clone();
         let _ = handle.run_on_main_thread(move || {
-            window::close(&win, id);
+            if check {
+                window::close(&win, id);
+            } else {
+                window::dismiss(&win, id);
+            }
             let state = win.state::<Runtime>();
             state.active.store(false, Ordering::Release);
-            log(&format!("id={id} launch={}", selected.is_some()));
-            if let Some(path) = selected {
-                if let Err(err) = launcher::launch(&path) {
-                    log(&format!("launch failed: {err}"));
-                    crate::message("Не вдалося відкрити програму. Перевір її наявність у Windows.");
+            log(&format!(
+                "id={id} launch={}",
+                matches!(selected, Some(Action::Launch(_)))
+            ));
+            match selected {
+                Some(Action::Settings) => crate::show_settings(win.app_handle()),
+                Some(Action::Launch(path)) => {
+                    if let Err(err) = launcher::launch(&path) {
+                        log(&format!("launch failed: {err}"));
+                        crate::message(
+                            "Не вдалося відкрити програму. Перевір її наявність у Windows.",
+                        );
+                    }
                 }
+                None => {}
             }
             if check {
                 log(&format!("hidden={:?}", win.is_visible().map(|v| !v)));
@@ -164,48 +178,75 @@ fn gesture(escape: bool, same_focus: bool, keys: [bool; 2]) -> Gesture {
     }
 }
 
+enum Action {
+    Settings,
+    Launch(String),
+}
+
+struct Click {
+    held: bool,
+    start: Option<Target>,
+}
+
+impl Click {
+    fn new(held: bool) -> Self {
+        Self { held, start: None }
+    }
+
+    fn sample(&mut self, held: bool, target: Option<Target>) -> Option<Target> {
+        if held == self.held {
+            return None;
+        }
+        self.held = held;
+        if held {
+            self.start = target;
+            return None;
+        }
+        self.start.take().filter(|start| Some(*start) == target)
+    }
+}
+
 fn track(
     win: &WebviewWindow,
     mut layout: Layout,
     id: u32,
     foreground: usize,
     config: &crate::config::Config,
-) -> Option<String> {
+    mut click: Click,
+) -> Option<Action> {
     let shortcut = parse(&config.shortcut).ok()?;
     let vk = virtual_key(shortcut.key)?;
     let mut items = &config.items;
     let mut trail: Vec<usize> = vec![];
-    let mut since = Instant::now();
     let mut last = None;
     // Sample only during a gesture. The plugin emits key-up with a polling delay
     // on Windows, and doesn't detect lifting a modifier before Space.
     loop {
-        let choice = layout.pick(monitor::cursor()?, items.len());
+        let cursor = monitor::cursor()?;
+        let choice = layout.pick(cursor, items.len());
         let keys = [held(shortcut.mods), down(vk)];
         let same_focus = unsafe { GetForegroundWindow() } as usize == foreground;
         match gesture(down(VK_ESCAPE), same_focus, keys) {
             Gesture::Cancel => return None,
-            Gesture::Release => return items.get(choice?)?.path.clone(),
+            Gesture::Release => return items.get(choice?)?.path.clone().map(Action::Launch),
             Gesture::Hold => {}
         }
         if choice != last {
             update(win, id, choice);
             last = choice;
-            since = Instant::now();
-        } else if let Some(index) = choice {
-            let item = &items[index];
-            if item.path.is_none()
-                && !item.children.is_empty()
-                && since.elapsed() >= Duration::from_millis(320)
-            {
+        }
+        match click.sample(down(VK_LBUTTON), layout.target(cursor, items.len())) {
+            Some(Target::Hub) => return Some(Action::Settings),
+            Some(Target::Sector(index)) if items[index].path.is_none() => {
                 trail.push(index);
-                items = &item.children;
+                items = &items[index].children;
                 layout = Layout::current()?;
                 window::place(win, &layout).ok()?;
                 win.eval(format!("window.tosen.enter({id},{trail:?})"))
                     .ok()?;
                 last = None;
             }
+            _ => {}
         }
         thread::sleep(Duration::from_millis(4));
     }
@@ -214,6 +255,27 @@ fn track(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_a_fresh_click_on_the_same_target_counts() {
+        let folder = Some(Target::Sector(2));
+        let hub = Some(Target::Hub);
+        let mut click = Click::new(true);
+        assert_eq!(click.sample(false, folder), None);
+        for _ in 0..200 {
+            assert_eq!(click.sample(false, folder), None);
+        }
+        assert_eq!(click.sample(true, folder), None);
+        assert_eq!(click.sample(true, folder), None);
+        assert_eq!(click.sample(false, folder), folder);
+        assert_eq!(click.sample(false, hub), None);
+        for other in [folder, None, Some(Target::Sector(0))] {
+            assert_eq!(click.sample(true, other), None);
+            assert_eq!(click.sample(false, hub), None);
+        }
+        assert_eq!(click.sample(true, hub), None);
+        assert_eq!(click.sample(false, hub), hub);
+    }
+
     #[test]
     fn release_any_key() {
         assert_eq!(gesture(false, true, [true; 2]), Gesture::Hold);

@@ -205,7 +205,7 @@ test('radial menu renders, selects and clears 1, 2, 3 and 8 sectors across simul
           window.tosen.configure(items);
           window.tosen.open(id);
         }, { items, id });
-        await page.waitForFunction(() => getComputedStyle(document.querySelector('#wheel')).opacity === '1');
+        await page.waitForFunction(() => document.querySelector('#wheel').getAnimations().length === 0);
         await assertRadialState(page, { count });
         await assertGeometry(page, count, dpi);
 
@@ -218,7 +218,7 @@ test('radial menu renders, selects and clears 1, 2, 3 and 8 sectors across simul
         await assertRadialState(page, { count });
         await page.evaluate(id => window.tosen.close(id), id);
         await assertRadialState(page, { count, open: false });
-        assert.equal(await page.locator('#wheel').evaluate(wheel => getComputedStyle(wheel).opacity), '0');
+        await page.waitForFunction(() => getComputedStyle(document.querySelector('#wheel')).opacity === '0');
         expectedFrames.push({ id, ordinal: 1 }, { id, ordinal: 2 });
       }
 
@@ -241,6 +241,35 @@ test('radial menu renders, selects and clears 1, 2, 3 and 8 sectors across simul
         .filter(call => call.command === 'frame').map(call => call.args)), expectedFrames);
     });
   }
+});
+
+test('folder motion, rapid reopen and reduced motion preserve the current wheel', async t => {
+  const page = await openRadial(t);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(items => {
+    window.tosen.configure(items);
+    window.tosen.open(1);
+  }, [folder('Tools', [file('App')])]);
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('#wheel')).opacity === '1');
+  assert.equal(await page.locator('#hub').getAttribute('aria-label'), 'Відкрити налаштування');
+  assert.equal(await page.locator('#wedges .folder').count(), 1);
+  assert.equal(await page.evaluate(() => {
+    window.tosen.enter(1, [0]);
+    return getComputedStyle(document.querySelector('#icons')).animationName;
+  }), 'folder-in');
+  await page.evaluate(() => {
+    window.tosen.close(1);
+    window.tosen.open(2);
+    window.tosen.close(1);
+  });
+  await assertRadialState(page, { count: 1 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await page.evaluate(() => {
+    window.tosen.enter(2, [0]);
+    window.tosen.select(2, 0);
+    return document.querySelector('#wheel').getAnimations({ subtree: true }).length;
+  }), 0);
+  await assertRadialState(page, { count: 1, name: 'App', index: 0 });
 });
 
 test('radial menu follows nested index paths and ignores commands for a canceled session', async t => {

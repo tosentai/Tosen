@@ -139,7 +139,9 @@
     if (items.length > 0) {
       const span = 360 / items.length
       items.forEach((item, i) => {
-        sectors.push(drawSector(span * i, span))
+        const sector = drawSector(span * i, span)
+        sector.classList.toggle('folder', item.path === null)
+        sectors.push(sector)
         itemIcons.push(drawIcon(item, span * i))
       })
     }
@@ -165,7 +167,7 @@
       } else {
         highlight(-1)
       }
-      wheel.classList.remove('open')
+      wheel.classList.remove('entering')
       wheel.getBoundingClientRect()
       wheel.classList.add('open')
       requestAnimationFrame(() => {
@@ -187,7 +189,10 @@
         nextFolder = candidate
         level = candidate.children
       }
+      wheel.classList.remove('entering')
       render(level, nextFolder)
+      wheel.getBoundingClientRect()
+      wheel.classList.add('entering')
     },
     select(id, index) {
       if (session === id) highlight(index)

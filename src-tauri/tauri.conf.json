@@ -1,6 +1,6 @@
 {
   "productName": "Tosen",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "identifier": "app.tosen.launcher",
   "build": {
     "beforeBuildCommand": "node scripts/build.mjs",
